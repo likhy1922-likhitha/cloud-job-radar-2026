@@ -1,0 +1,55 @@
+
+{
+  "companies": [
+    {
+      "name": "Druva",
+      "careers_url": "https://www.druva.com/why-druva/explore/careers",
+      "enabled": true
+    },
+    {
+      "name": "Commvault",
+      "careers_url": "https://job-boards.greenhouse.io/commvault",
+      "enabled": true
+    },
+    {
+      "name": "Shure",
+      "careers_url": "https://www.shure.com/en-IN/careers",
+      "enabled": true
+    },
+    {
+      "name": "Red Hat",
+      "careers_url": "https://www.redhat.com/en/jobs",
+      "enabled": true
+    },
+    {
+      "name": "DigitalOcean",
+      "careers_url": "https://www.digitalocean.com/careers/open-roles",
+      "enabled": true
+    },
+    {
+      "name": "NetApp",
+      "careers_url": "https://careers.netapp.com/",
+      "enabled": true
+    },
+    {
+      "name": "F5",
+      "careers_url": "https://www.f5.com/company/careers",
+      "enabled": true
+    },
+    {
+      "name": "Nutanix",
+      "careers_url": "https://careers.nutanix.com/en/jobs",
+      "enabled": true
+    },
+    {
+      "name": "Cohesity",
+      "careers_url": "https://www.cohesity.com/careers/open-positions/",
+      "enabled": true
+    },
+    {
+      "name": "Kasplo",
+      "careers_url": null,
+      "enabled": false
+    }
+  ]
+}
