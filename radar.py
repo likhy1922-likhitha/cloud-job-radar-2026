@@ -31,6 +31,13 @@ LOCATION_KEYWORDS = [
     "pune", "chennai", "remote"
 ]
 
+REQUIRED_ENV_VARS = (
+    "SHEETS_WEBHOOK_URL",
+    "SHEETS_WEBHOOK_KEY",
+    "TELEGRAM_BOT_TOKEN",
+    "TELEGRAM_CHAT_ID",
+)
+
 
 def fetch_json(url):
     request = urllib.request.Request(
@@ -92,6 +99,17 @@ def normalize_listings(data):
 
 def main():
     print("Cloud Job Radar started.")
+
+    missing = [
+        name for name in REQUIRED_ENV_VARS if not os.environ.get(name)
+    ]
+    if missing:
+        print(
+            "Missing required configuration: "
+            + ", ".join(missing)
+            + ". Skipping job radar."
+        )
+        return
 
     data = fetch_json(FEED_URL)
     listings = normalize_listings(data)
