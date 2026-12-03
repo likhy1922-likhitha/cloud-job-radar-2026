@@ -12,7 +12,7 @@
   "api_url": "https://boards-api.greenhouse.io/v1/boards/commvault/jobs?content=true",
   "source_type": "greenhouse",
   "enabled": true
-}
+},
     {
       "name": "Shure",
       "careers_url": "https://www.shure.com/en-IN/careers",

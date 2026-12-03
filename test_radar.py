@@ -8,6 +8,21 @@ from unittest.mock import patch
 import radar
 
 
+class OfficialCompanySourceTests(unittest.TestCase):
+    def test_commvault_greenhouse_source_is_loaded(self):
+        jobs = [{"id": "commvault-1"}]
+
+        with patch.object(
+                radar, "fetch_greenhouse_jobs", return_value=jobs) as fetch:
+            result = radar.fetch_official_company_jobs()
+
+        fetch.assert_called_once_with(
+            "https://boards-api.greenhouse.io/v1/boards/commvault/jobs?content=true",
+            "Commvault",
+        )
+        self.assertEqual(result, jobs)
+
+
 class MainConfigurationTests(unittest.TestCase):
     def test_missing_secrets_skip_radar_before_fetching_listings(self):
         output = io.StringIO()
