@@ -4,53 +4,71 @@
     {
       "name": "Druva",
       "careers_url": "https://www.druva.com/why-druva/explore/careers",
+      "source_type": "greenhouse",
+      "api_url": "https://boards-api.greenhouse.io/v1/boards/druva/jobs?content=true",
       "enabled": true
     },
     {
-  "name": "Commvault",
-  "careers_url": "https://job-boards.greenhouse.io/commvault",
-  "api_url": "https://boards-api.greenhouse.io/v1/boards/commvault/jobs?content=true",
-  "source_type": "greenhouse",
-  "enabled": true
-},
+      "name": "Commvault",
+      "careers_url": "https://job-boards.greenhouse.io/commvault",
+      "source_type": "greenhouse",
+      "api_url": "https://boards-api.greenhouse.io/v1/boards/commvault/jobs?content=true",
+      "enabled": true
+    },
     {
       "name": "Shure",
       "careers_url": "https://www.shure.com/en-IN/careers",
-      "enabled": true
+      "source_type": "pending",
+      "api_url": null,
+      "enabled": false
     },
     {
       "name": "Red Hat",
       "careers_url": "https://www.redhat.com/en/jobs",
-      "enabled": true
+      "source_type": "pending",
+      "api_url": null,
+      "enabled": false
     },
     {
       "name": "DigitalOcean",
       "careers_url": "https://www.digitalocean.com/careers/open-roles",
-      "enabled": true
+      "source_type": "pending",
+      "api_url": null,
+      "enabled": false
     },
     {
       "name": "NetApp",
-      "careers_url": "https://careers.netapp.com/",
-      "enabled": true
+      "careers_url": "https://careers.netapp.com/search-jobs",
+      "source_type": "pending",
+      "api_url": null,
+      "enabled": false
     },
     {
       "name": "F5",
       "careers_url": "https://www.f5.com/company/careers",
-      "enabled": true
+      "source_type": "pending",
+      "api_url": null,
+      "enabled": false
     },
     {
       "name": "Nutanix",
       "careers_url": "https://careers.nutanix.com/en/jobs",
-      "enabled": true
+      "source_type": "pending",
+      "api_url": null,
+      "enabled": false
     },
     {
       "name": "Cohesity",
       "careers_url": "https://www.cohesity.com/careers/open-positions/",
-      "enabled": true
+      "source_type": "pending",
+      "api_url": null,
+      "enabled": false
     },
     {
       "name": "Kasplo",
       "careers_url": null,
+      "source_type": "pending",
+      "api_url": null,
       "enabled": false
     }
   ]
