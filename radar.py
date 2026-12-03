@@ -1,3 +1,4 @@
+
 import os
 import json
 import urllib.error
@@ -6,13 +7,13 @@ import urllib.parse
 import hashlib
 from datetime import datetime, timezone
 
-# Job listing source
 FEED_URL = (
     "https://raw.githubusercontent.com/"
     "Sarthzk/internship-tracker/main/data/listings.json"
 )
 
-# Your target companies
+COMPANY_SOURCES_FILE = "company_sources.json"
+
 TARGET_COMPANIES = [
     "druva", "commvault", "shure", "red hat",
     "digitalocean", "netapp", "f5", "nutanix",
@@ -46,6 +47,63 @@ def fetch_json(url):
     )
     with urllib.request.urlopen(request, timeout=30) as response:
         return json.loads(response.read().decode("utf-8"))
+
+
+def fetch_greenhouse_jobs(api_url, company_name):
+    data = fetch_json(api_url)
+    jobs = data.get("jobs", [])
+    normalized = []
+
+    for item in jobs:
+        location_data = item.get("location") or {}
+        location = location_data.get("name", "")
+
+        normalized.append({
+            "id": f"{company_name.lower()}-{item.get('id')}",
+            "company_name": company_name,
+            "title": item.get("title", ""),
+            "url": item.get("absolute_url", ""),
+            "location": location,
+            "date_posted": "Not disclosed",
+            "terms": [],
+            "stipend": "Not disclosed",
+            "active": True
+        })
+
+    return normalized
+
+
+def fetch_official_company_jobs():
+    if not os.path.exists(COMPANY_SOURCES_FILE):
+        print("company_sources.json not found. Skipping official sources.")
+        return []
+
+    with open(COMPANY_SOURCES_FILE, "r", encoding="utf-8") as file:
+        config = json.load(file)
+
+    all_jobs = []
+
+    for company in config.get("companies", []):
+        if not company.get("enabled"):
+            continue
+
+        if company.get("source_type") == "greenhouse":
+            api_url = company.get("api_url")
+            company_name = company.get("name", "Unknown")
+
+            if not api_url:
+                continue
+
+            try:
+                jobs = fetch_greenhouse_jobs(api_url, company_name)
+                all_jobs.extend(jobs)
+                print(
+                    f"{company_name}: fetched {len(jobs)} official jobs."
+                )
+            except Exception as error:
+                print(f"{company_name} source error: {error}")
+
+    return all_jobs
 
 
 def send_telegram(message):
@@ -120,7 +178,10 @@ def main():
     data = fetch_json(FEED_URL)
     listings = normalize_listings(data)
 
-    print(f"Checking {len(listings)} listings.")
+    official_jobs = fetch_official_company_jobs()
+    listings.extend(official_jobs)
+
+    print(f"Checking {len(listings)} total listings.")
 
     matched = 0
 
