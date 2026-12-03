@@ -1,19 +1,22 @@
-
-import json
 import os
+import json
 import urllib.request
 import urllib.parse
+import hashlib
+from datetime import datetime, timezone
 
-SOURCE = (
+# Job listing source
+FEED_URL = (
     "https://raw.githubusercontent.com/"
     "Sarthzk/internship-tracker/main/data/listings.json"
 )
 
-TARGET_COMPANIES = {
+# Your target companies
+TARGET_COMPANIES = [
     "druva", "commvault", "shure", "red hat",
     "digitalocean", "netapp", "f5", "nutanix",
     "cohesity", "kasplo"
-}
+]
 
 ROLE_KEYWORDS = [
     "cloud", "linux", "devops", "infrastructure",
@@ -23,26 +26,18 @@ ROLE_KEYWORDS = [
     "junior", "engineer"
 ]
 
-INDIA_KEYWORDS = [
-    "india", "hyderabad", "bengaluru",
-    "bangalore", "pune", "chennai"
+LOCATION_KEYWORDS = [
+    "india", "hyderabad", "bengaluru", "bangalore",
+    "pune", "chennai", "remote"
 ]
 
 
-def request_json(url, data=None):
-    body = None
-    headers = {}
-
-    if data is not None:
-        body = json.dumps(data).encode("utf-8")
-        headers["Content-Type"] = "application/json"
-
-    req = urllib.request.Request(
-        url, data=body, headers=headers
+def fetch_json(url):
+    request = urllib.request.Request(
+        url, headers={"User-Agent": "CloudJobRadar"}
     )
-
-    with urllib.request.urlopen(req, timeout=30) as res:
-        return json.loads(res.read().decode("utf-8"))
+    with urllib.request.urlopen(request, timeout=30) as response:
+        return json.loads(response.read().decode("utf-8"))
 
 
 def send_telegram(message):
@@ -50,92 +45,142 @@ def send_telegram(message):
     chat_id = os.environ["TELEGRAM_CHAT_ID"]
 
     url = f"https://api.telegram.org/bot{token}/sendMessage"
-
-    request_json(url, {
+    data = urllib.parse.urlencode({
         "chat_id": chat_id,
-        "text": message,
-        "disable_web_page_preview": True
-    })
+        "text": message
+    }).encode()
+
+    request = urllib.request.Request(url, data=data)
+    with urllib.request.urlopen(request, timeout=30) as response:
+        result = json.loads(response.read().decode())
+
+    if not result.get("ok"):
+        raise RuntimeError("Telegram message could not be sent")
 
 
 def send_to_sheet(job):
-    url = os.environ["SHEETS_WEBHOOK_URL"]
+    webhook = os.environ["SHEETS_WEBHOOK_URL"]
     key = os.environ["SHEETS_WEBHOOK_KEY"]
 
-    separator = "&" if "?" in url else "?"
-    url = url + separator + urllib.parse.urlencode({"key": key})
+    url = webhook + "?" + urllib.parse.urlencode({"key": key})
+    data = json.dumps(job).encode("utf-8")
 
-    return request_json(url, job)
+    request = urllib.request.Request(
+        url,
+        data=data,
+        headers={"Content-Type": "application/json"},
+        method="POST"
+    )
+
+    with urllib.request.urlopen(request, timeout=30) as response:
+        result = json.loads(response.read().decode())
+
+    return result.get("status")
 
 
-def matches(job):
-    company = job.get("company", "").lower()
-    title = job.get("title", "").lower()
-    locations = " ".join(job.get("locations", [])).lower()
+def normalize_listings(data):
+    if isinstance(data, list):
+        return data
 
-    if company not in TARGET_COMPANIES:
-        return False
+    if isinstance(data, dict):
+        for key in ("listings", "jobs", "data"):
+            if isinstance(data.get(key), list):
+                return data[key]
 
-    if job.get("status") != "open":
-        return False
-
-    if not any(word in title for word in ROLE_KEYWORDS):
-        return False
-
-    if not any(word in locations for word in INDIA_KEYWORDS):
-        if not job.get("is_remote", False):
-            return False
-
-    return True
+    raise ValueError("Unexpected job feed format")
 
 
 def main():
-    jobs = request_json(SOURCE)
+    print("Cloud Job Radar started.")
 
-    found = 0
+    data = fetch_json(FEED_URL)
+    listings = normalize_listings(data)
 
-    for job in jobs:
-        if not matches(job):
+    print(f"Checking {len(listings)} listings.")
+
+    matched = 0
+
+    for item in listings:
+        company = str(
+            item.get("company_name") or item.get("company") or ""
+        )
+        title = str(item.get("title") or "")
+        url = str(item.get("url") or "")
+
+        if not company or not title or not url:
             continue
 
-        item = {
-            "id": job.get("id", ""),
-            "company": job.get("company", ""),
-            "title": job.get("title", ""),
-            "location": ", ".join(job.get("locations", [])),
-            "date_posted": job.get("date_posted") or "",
-            "batch": (
-                (job.get("enrichment") or {}).get("eligible_batches")
-                or "Verify"
-            ),
-            "stipend": (
-                (job.get("enrichment") or {}).get("stipend")
-                or "Not disclosed"
-            ),
-            "url": job.get("url", "")
+        if item.get("active") is False:
+            continue
+
+        if not any(name in company.lower() for name in TARGET_COMPANIES):
+            continue
+
+        if not any(word in title.lower() for word in ROLE_KEYWORDS):
+            continue
+
+        locations = item.get("locations", item.get("location", ""))
+        if isinstance(locations, list):
+            location = ", ".join(str(x) for x in locations)
+        else:
+            location = str(locations)
+
+        if location and not any(
+            word in location.lower() for word in LOCATION_KEYWORDS
+        ):
+            continue
+
+        job_id = str(item.get("id") or hashlib.sha256(
+            url.encode()
+        ).hexdigest()[:16])
+
+        posted = item.get("date_posted", "")
+        if isinstance(posted, (int, float)):
+            posted = datetime.fromtimestamp(
+                posted, timezone.utc
+            ).strftime("%Y-%m-%d")
+        elif not posted:
+            posted = "Not disclosed"
+
+        terms = item.get("terms", [])
+        batch = ", ".join(terms) if isinstance(terms, list) else str(terms)
+        stipend = item.get("stipend") or "Not disclosed"
+
+        job = {
+            "id": job_id,
+            "company": company,
+            "title": title,
+            "location": location or "Not disclosed",
+            "date_posted": posted,
+            "batch": batch or "Verify",
+            "stipend": stipend,
+            "url": url
         }
 
-        if not item["id"] or not item["url"]:
-            continue
+        status = send_to_sheet(job)
 
-        result = send_to_sheet(item)
-
-        if result.get("status") == "new":
+        if status == "new":
             message = (
-                "NEW CLOUD JOB DETECTED\n\n"
-                f"Company: {item['company']}\n"
-                f"Role: {item['title']}\n"
-                f"Location: {item['location']}\n"
-                f"Batch: {item['batch']}\n"
-                f"Stipend: {item['stipend']}\n\n"
-                f"Apply: {item['url']}\n\n"
-                "Verify eligibility and paid status before applying."
+                "NEW CLOUD JOB FOUND!\n\n"
+                f"Company: {company}\n"
+                f"Role: {title}\n"
+                f"Location: {job['location']}\n"
+                f"Posted: {posted}\n"
+                f"Batch: {job['batch']}\n"
+                f"Stipend: {stipend}\n\n"
+                f"Apply here: {url}"
             )
-
             send_telegram(message)
-            found += 1
+            matched += 1
+            print(f"New job: {company} - {title}")
 
-    print(f"New matching jobs sent: {found}")
+        elif status == "duplicate":
+            print(f"Already tracked: {company} - {title}")
+
+        else:
+            print(f"Sheets response: {status}")
+
+    print(f"Finished. New matching jobs: {matched}")
 
 
 if __name__ == "__main__":
