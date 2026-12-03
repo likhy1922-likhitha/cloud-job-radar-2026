@@ -1,5 +1,6 @@
 import os
 import json
+import urllib.error
 import urllib.request
 import urllib.parse
 import hashlib
@@ -79,8 +80,13 @@ def send_to_sheet(job):
         method="POST"
     )
 
-    with urllib.request.urlopen(request, timeout=30) as response:
-        result = json.loads(response.read().decode())
+    try:
+        with urllib.request.urlopen(request, timeout=30) as response:
+            result = json.loads(response.read().decode())
+    except urllib.error.HTTPError as error:
+        if error.code == 403:
+            return "forbidden"
+        raise
 
     return result.get("status")
 
@@ -194,6 +200,12 @@ def main():
 
         elif status == "duplicate":
             print(f"Already tracked: {company} - {title}")
+
+        elif status == "forbidden":
+            print(
+                "Sheets webhook returned HTTP 403; check that the Apps Script "
+                "deployment allows access to anyone."
+            )
 
         else:
             print(f"Sheets response: {status}")

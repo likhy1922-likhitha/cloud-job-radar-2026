@@ -1,6 +1,7 @@
 import contextlib
 import io
 import os
+import urllib.error
 import unittest
 from unittest.mock import patch
 
@@ -19,6 +20,36 @@ class MainConfigurationTests(unittest.TestCase):
         self.assertIn("Missing required configuration:", output.getvalue())
         self.assertIn("SHEETS_WEBHOOK_URL", output.getvalue())
         self.assertIn("Skipping job radar.", output.getvalue())
+
+
+class SheetsWebhookTests(unittest.TestCase):
+    def test_forbidden_webhook_does_not_abort_radar(self):
+        listing = {
+            "company_name": "Druva",
+            "title": "Cloud Engineer",
+            "url": "https://example.com/job",
+        }
+        output = io.StringIO()
+        forbidden = urllib.error.HTTPError(
+            "https://example.com/webhook", 403, "Forbidden", None, None
+        )
+
+        with patch.dict(os.environ, {
+            "SHEETS_WEBHOOK_URL": "https://example.com/webhook",
+            "SHEETS_WEBHOOK_KEY": "test-key",
+            "TELEGRAM_BOT_TOKEN": "test-token",
+            "TELEGRAM_CHAT_ID": "test-chat",
+        }), patch.object(radar, "fetch_json", return_value=[listing]), \
+                patch.object(radar.urllib.request, "urlopen",
+                             side_effect=forbidden), \
+                patch.object(radar, "send_telegram") as send_telegram, \
+                contextlib.redirect_stdout(output):
+            radar.main()
+
+        send_telegram.assert_not_called()
+        self.assertIn("HTTP 403", output.getvalue())
+        self.assertIn("allows access to anyone", output.getvalue())
+        self.assertIn("Finished.", output.getvalue())
 
 
 if __name__ == "__main__":
