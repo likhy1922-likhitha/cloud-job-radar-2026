@@ -17,12 +17,54 @@ FEED_URL = (
 
 COMPANY_SOURCES_FILE = "company_sources.json"
 
-ROLE_KEYWORDS = [
-    "cloud", "linux", "devops", "infrastructure",
-    "platform", "site reliability", "sre",
-    "systems", "support", "network", "operations",
-    "technical", "intern", "graduate", "associate",
-    "junior", "engineer", "administrator"
+# Strict title-based filter: only Cloud / Infrastructure / Operations roles.
+# Generic words such as "engineer", "support", "intern" or "technical"
+# are deliberately NOT sufficient by themselves.
+CLOUD_ROLE_PATTERNS = [
+    r"\bcloud\b.*\b(engineer|support|operations?|administrator|admin|architect|specialist|associate|intern|trainee|analyst|technician)\b",
+    r"\b(engineer|support|operations?|administrator|admin|architect|specialist|associate|intern|trainee|analyst|technician)\b.*\bcloud\b",
+    r"\b(aws|azure|gcp)\b.*\b(engineer|support|operations?|administrator|admin|architect|specialist|associate|intern|trainee)\b",
+    r"\bdevops\b",
+    r"\bsite reliability\b",
+    r"\bsre\b",
+    r"\binfrastructure\b.*\b(engineer|support|operations?|administrator|admin|specialist|associate|intern|trainee|analyst|technician)\b",
+    r"\b(engineer|support|operations?|administrator|admin|specialist|associate|intern|trainee|analyst|technician)\b.*\binfrastructure\b",
+    r"\blinux\b.*\b(engineer|support|operations?|administrator|admin|specialist|associate|intern|trainee|analyst|technician)\b",
+    r"\b(engineer|support|operations?|administrator|admin|specialist|associate|intern|trainee|analyst|technician)\b.*\blinux\b",
+    r"\bsystems? (?:administrator|admin|engineer|support|operations?)\b",
+    r"\bplatform (?:engineer|operations?|support|administrator|admin)\b",
+    r"\bnetwork (?:engineer|administrator|admin|operations?|support)\b",
+    r"\bnoc\b",
+    r"\bstorage (?:engineer|administrator|admin|support|operations?)\b",
+    r"\bbackup (?:engineer|administrator|admin|support|operations?)\b",
+]
+
+# Reject these even if a Cloud/Infrastructure keyword also appears.
+EXCLUDED_ROLE_PATTERNS = [
+    r"\bsoftware\b",
+    r"\bdeveloper\b",
+    r"\bprogrammer\b",
+    r"\bsecurity\b",
+    r"\bfrontend\b",
+    r"\bfront[- ]end\b",
+    r"\bbackend\b",
+    r"\bback[- ]end\b",
+    r"\bfull[- ]stack\b",
+    r"\bweb developer\b",
+    r"\bmobile (?:app )?developer\b",
+    r"\bapplication developer\b",
+    r"\bdata scientist\b",
+    r"\bdata analyst\b",
+    r"\bmachine learning\b",
+    r"\bai engineer\b",
+    r"\bqa\b",
+    r"\bquality assurance\b",
+    r"\btest engineer\b",
+    r"\bcybersecurity\b",
+    r"\bcyber security\b",
+    r"\binformation security\b",
+    r"\bsoc analyst\b",
+    r"\bpenetration test\b",
 ]
 
 LOCATION_KEYWORDS = [
@@ -480,11 +522,20 @@ def main():
         if not company or not title or not url:
             continue
 
-        searchable = (
-            title + " " + str(item.get("description") or "")
-        ).lower()
+        searchable_title = re.sub(r"\\s+", " ", title.lower()).strip()
 
-        if not any(word in searchable for word in ROLE_KEYWORDS):
+        # A matching title is required. Description-only keyword matches are
+        # ignored so generic software jobs mentioning cloud are not included.
+        if any(
+            re.search(pattern, searchable_title)
+            for pattern in EXCLUDED_ROLE_PATTERNS
+        ):
+            continue
+
+        if not any(
+            re.search(pattern, searchable_title)
+            for pattern in CLOUD_ROLE_PATTERNS
+        ):
             continue
 
         locations = item.get("locations", item.get("location", ""))
